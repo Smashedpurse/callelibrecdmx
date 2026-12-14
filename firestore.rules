@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function validReport(d) {
+      return d.keys().hasOnly(['street','status','note','userId','createdAt','updatedAt'])
+        && d.street is string && d.street.size() >= 3 && d.street.size() <= 80
+        && d.status in ['libre','ocupado','incierto']
+        && d.note is string && d.note.size() <= 200;
+    }
+
+    match /reports/{reportId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.userId == request.auth.uid
+                    && validReport(request.resource.data);
+      allow update: if request.auth != null
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == resource.data.userId
+                    && validReport(request.resource.data);
+      allow delete: if request.auth != null
+                    && resource.data.userId == request.auth.uid;
+    }
+
+    // Cualquier otra ruta queda denegada.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
